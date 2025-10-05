@@ -1,0 +1,43 @@
+name: 推送日志到 QQ
+on: 
+    pull_request:
+        branches: [ master ]
+    workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name:  checkout 代码
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+
+      - name: 执行任务（示例）
+        run: python -u ./index.py
+
+      - name: 工作流结束后推送日志到 QQ
+        if: always()  # 无论成功/失败都执行
+        run: |
+          # 获取工作流基本信息
+          REPO="${{ github.repository }}"
+          WORKFLOW="${{ github.workflow }}"
+          STATUS="${{ job.status }}"
+          # 获取最近的工作流日志（前 100 行，可调整）
+          LOG=$(git log -1 --pretty=format:"%s" && echo -e "\n更多日志...")  # 实际场景可替换为真实日志获取方式
+          
+          # 发送到 Koishi 接口（替换为你的公网地址）
+          curl -X POST "http://klei.vip/github/log" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Signature: ${{ secrets.SECRET }}" \
+            -d '{
+              "repo": "'"$REPO"'",
+              "workflow": "'"$WORKFLOW"'",
+              "status": "'"$STATUS"'",
+              "conclusion": "'"${{ job.status }}"'",
+              "log": "'"$LOG"'"
+            }'
